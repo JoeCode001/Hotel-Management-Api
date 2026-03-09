@@ -9,7 +9,7 @@ Built with **Node.js + Express + PostgreSQL (Neon) + Prisma + Paystack**
 ```
 hotel-backend/
 ├── config/
-│   └── prisma.js              # Prisma client singleton
+│   └── db.js              # Prisma client singleton
 ├── controllers/
 │   ├── authController.js      # Register, login, staff creation
 │   ├── bookingController.js   # All booking logic + Paystack
@@ -40,24 +40,28 @@ npm install
 ```
 
 ### 2. Configure environment variables
-```bash
-cp .env.example .env
-```
 Edit `.env` and fill in:
-- `DATABASE_URL` — your Neon PostgreSQL connection string
-- `JWT_SECRET` — any strong random string
-- `PAYSTACK_SECRET_KEY` — from your Paystack dashboard
-- `FRONTEND_URL` — where your frontend is hosted
+
+- `PORT`= localhost port
+-`JWT_SECRET`= any strong random string
+-`JWT_EXPIRE`= 1d
+-`PAYSTACK_SECRET_KEY`= from your Paystack dashboard
+- `PAYSTACK_PUBLIC_KEY`= from your Paystack dashboard
+- `PAYSTACK_BASE_URL`= https://api.paystack.co
+- `FRONTEND_URL`=where your frontend is hosted
+- `DATABASE_URL` = your Neon PostgreSQL connection string
+- `NODE_ENV` = development || production
+
 
 > **Get a free PostgreSQL database:** Go to [neon.tech](https://neon.tech), create a project, and copy the connection string into `DATABASE_URL`.
 
 ### 3. Set up the database
 ```bash
 # Generate Prisma client
-npm run db:generate
+npx prisma generate
 
 # Push schema to Neon (creates all tables)
-npm run db:push
+npx prisma migrate dev --name init
 
 # Seed with sample data (admin, receptionist, 6 rooms)
 npm run db:seed
