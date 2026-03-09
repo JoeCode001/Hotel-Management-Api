@@ -43,9 +43,9 @@ npm install
 Edit `.env` and fill in:
 
 - `PORT`= localhost port
--`JWT_SECRET`= any strong random string
--`JWT_EXPIRE`= 1d
--`PAYSTACK_SECRET_KEY`= from your Paystack dashboard
+- `JWT_SECRET`= any strong random string
+- `JWT_EXPIRE`= 1d
+- `PAYSTACK_SECRET_KEY`= from your Paystack dashboard
 - `PAYSTACK_PUBLIC_KEY`= from your Paystack dashboard
 - `PAYSTACK_BASE_URL`= https://api.paystack.co
 - `FRONTEND_URL`=where your frontend is hosted
