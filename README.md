@@ -1,15 +1,15 @@
-# 🏨 Hotel Management System — Backend API
+#  Hotel Management System — Backend API
 
-Built with **Node.js + Express + MongoDB + Paystack**
+Built with **Node.js + Express + PostgreSQL (Neon) + Prisma + Paystack**
 
 ---
 
-## 📁 Project Structure
+##  Project Structure
 
 ```
 hotel-backend/
 ├── config/
-│   └── db.js                  # MongoDB connection
+│   └── prisma.js              # Prisma client singleton
 ├── controllers/
 │   ├── authController.js      # Register, login, staff creation
 │   ├── bookingController.js   # All booking logic + Paystack
@@ -17,10 +17,9 @@ hotel-backend/
 │   └── roomController.js      # Room CRUD + availability
 ├── middleware/
 │   └── auth.js                # JWT protect + role authorize
-├── models/
-│   ├── Booking.js             # Booking schema
-│   ├── Room.js                # Room schema
-│   └── User.js                # Guest + Staff schema
+├── prisma/
+│   ├── schema.prisma          # All DB models & relations
+│   └── seed.js                # Seed admin, staff & rooms
 ├── routes/
 │   └── index.js               # All API routes
 ├── utils/
@@ -33,7 +32,7 @@ hotel-backend/
 
 ---
 
-## ⚙️ Setup
+##  Setup
 
 ### 1. Install dependencies
 ```bash
@@ -45,12 +44,26 @@ npm install
 cp .env.example .env
 ```
 Edit `.env` and fill in:
-- `MONGODB_URI` — your MongoDB connection string
+- `DATABASE_URL` — your Neon PostgreSQL connection string
 - `JWT_SECRET` — any strong random string
 - `PAYSTACK_SECRET_KEY` — from your Paystack dashboard
 - `FRONTEND_URL` — where your frontend is hosted
 
-### 3. Run the server
+> **Get a free PostgreSQL database:** Go to [neon.tech](https://neon.tech), create a project, and copy the connection string into `DATABASE_URL`.
+
+### 3. Set up the database
+```bash
+# Generate Prisma client
+npm run db:generate
+
+# Push schema to Neon (creates all tables)
+npm run db:push
+
+# Seed with sample data (admin, receptionist, 6 rooms)
+npm run db:seed
+```
+
+### 4. Run the server
 ```bash
 # Development (with auto-restart)
 npm run dev
@@ -59,9 +72,14 @@ npm run dev
 npm start
 ```
 
+### 5. Explore your database visually
+```bash
+npm run db:studio   # Opens Prisma Studio at http://localhost:5555
+```
+
 ---
 
-## 🔐 Authentication
+##  Authentication
 
 All protected routes require:
 ```
@@ -69,23 +87,27 @@ Authorization: Bearer <your_jwt_token>
 ```
 
 ### Roles
-| Role          | Access                                          |
-|---------------|-------------------------------------------------|
-| `guest`       | Register, book online, view own bookings        |
-| `receptionist`| Create/manage rooms, guest bookings, check-in/out|
-| `admin`       | Full access including staff creation            |
+| Role            | Access                                           |
+|-----------------|--------------------------------------------------|
+| `guest`         | Register, book online, view own bookings         |
+| `receptionist`  | Create/manage rooms, guest bookings, check-in/out|
+| `admin`         | Full access including staff creation             |
+
+**Default seed credentials:**
+- Admin → `admin@hotel.com` / `admin123`
+- Receptionist → `receptionist@hotel.com` / `recep123`
 
 ---
 
-## 📡 API Reference
+##  API Reference
 
 ### AUTH
-| Method | Endpoint                | Access    | Description                  |
-|--------|-------------------------|-----------|------------------------------|
-| POST   | `/api/auth/register`    | Public    | Guest self-registration      |
-| POST   | `/api/auth/login`       | Public    | Login (all roles)            |
-| GET    | `/api/auth/me`          | Protected | Get current user             |
-| POST   | `/api/auth/create-staff`| Admin     | Create receptionist/admin    |
+| Method | Endpoint                  | Access    | Description               |
+|--------|---------------------------|-----------|---------------------------|
+| POST   | `/api/auth/register`      | Public    | Guest self-registration   |
+| POST   | `/api/auth/login`         | Public    | Login (all roles)         |
+| GET    | `/api/auth/me`            | Protected | Get current user          |
+| POST   | `/api/auth/create-staff`  | Admin     | Create receptionist/admin |
 
 **Register Body:**
 ```json
@@ -104,15 +126,15 @@ Authorization: Bearer <your_jwt_token>
 ---
 
 ### ROOMS
-| Method | Endpoint                    | Access              | Description             |
-|--------|-----------------------------|---------------------|-------------------------|
-| GET    | `/api/rooms`                | Public              | List all rooms          |
-| GET    | `/api/rooms/:id`            | Public              | Get room details        |
-| GET    | `/api/rooms/availability`   | Public              | Check available rooms   |
-| POST   | `/api/rooms`                | Receptionist/Admin  | Create room             |
-| PUT    | `/api/rooms/:id`            | Receptionist/Admin  | Update room             |
-| PATCH  | `/api/rooms/:id/status`     | Receptionist/Admin  | Update room status      |
-| DELETE | `/api/rooms/:id`            | Admin               | Deactivate room         |
+| Method | Endpoint                   | Access             | Description           |
+|--------|----------------------------|--------------------|-----------------------|
+| GET    | `/api/rooms`               | Public             | List all rooms        |
+| GET    | `/api/rooms/:id`           | Public             | Get room details      |
+| GET    | `/api/rooms/availability`  | Public             | Check available rooms |
+| POST   | `/api/rooms`               | Receptionist/Admin | Create room           |
+| PUT    | `/api/rooms/:id`           | Receptionist/Admin | Update room           |
+| PATCH  | `/api/rooms/:id/status`    | Receptionist/Admin | Update room status    |
+| DELETE | `/api/rooms/:id`           | Admin              | Deactivate room       |
 
 **Availability Query Params:**
 ```
@@ -139,16 +161,16 @@ GET /api/rooms/availability?checkIn=2024-12-01&checkOut=2024-12-05&type=suite
 ### BOOKINGS
 
 #### 🌐 Online Booking Flow (Guest)
-| Method | Endpoint                          | Access | Description                    |
-|--------|-----------------------------------|--------|--------------------------------|
-| POST   | `/api/bookings/online`            | Guest  | Create booking + get pay link  |
-| POST   | `/api/bookings/verify-payment`    | Guest  | Verify Paystack payment        |
+| Method | Endpoint                       | Access | Description                   |
+|--------|--------------------------------|--------|-------------------------------|
+| POST   | `/api/bookings/online`         | Guest  | Create booking + get pay link |
+| POST   | `/api/bookings/verify-payment` | Guest  | Verify Paystack payment       |
 
 **Step 1 — Create booking:**
 ```json
 POST /api/bookings/online
 {
-  "roomId": "6733abc...",
+  "roomId": "uuid-here",
   "checkInDate": "2024-12-10",
   "checkOutDate": "2024-12-14",
   "adults": 2,
@@ -156,7 +178,7 @@ POST /api/bookings/online
   "specialRequests": "High floor preferred"
 }
 ```
-**Response includes** `paymentUrl` — redirect guest to this URL.
+**Response includes** `paymentUrl` — redirect guest to this URL to complete payment.
 
 **Step 2 — After payment:**
 ```json
@@ -164,12 +186,12 @@ POST /api/bookings/verify-payment
 { "reference": "HTL-20241210-A3F2B1" }
 ```
 
-#### 🏨 Receptionist Booking
+####  Receptionist Booking
 ```json
 POST /api/bookings/receptionist
 {
-  "guestId": "6733abc...",
-  "roomId": "6733def...",
+  "guestId": "uuid-here",
+  "roomId": "uuid-here",
   "checkInDate": "2024-12-10",
   "checkOutDate": "2024-12-12",
   "adults": 1,
@@ -204,13 +226,13 @@ GET /api/bookings?from=2024-12-01&to=2024-12-31
 ---
 
 ### GUESTS
-| Method | Endpoint                         | Access              | Description              |
-|--------|----------------------------------|---------------------|--------------------------|
-| GET    | `/api/guests`                    | Receptionist/Admin  | List all guests          |
-| POST   | `/api/guests`                    | Receptionist/Admin  | Register guest manually  |
-| GET    | `/api/guests/:id`                | Receptionist/Admin  | Guest + booking history  |
-| PUT    | `/api/guests/:id`                | Receptionist/Admin  | Update guest info        |
-| GET    | `/api/guests/dashboard/stats`    | Receptionist/Admin  | Dashboard stats          |
+| Method | Endpoint                        | Access             | Description             |
+|--------|---------------------------------|--------------------|-------------------------|
+| GET    | `/api/guests`                   | Receptionist/Admin | List all guests         |
+| POST   | `/api/guests`                   | Receptionist/Admin | Register guest manually |
+| GET    | `/api/guests/:id`               | Receptionist/Admin | Guest + booking history |
+| PUT    | `/api/guests/:id`               | Receptionist/Admin | Update guest info       |
+| GET    | `/api/guests/dashboard/stats`   | Receptionist/Admin | Dashboard stats         |
 
 **Dashboard Stats Response:**
 ```json
@@ -231,11 +253,11 @@ GET /api/bookings?from=2024-12-01&to=2024-12-31
 POST /api/bookings/webhook/paystack
 ```
 Configure this URL in your Paystack dashboard under **Settings → Webhooks**.
-It auto-confirms bookings when payment succeeds.
+It auto-confirms bookings when payment succeeds, with HMAC signature verification.
 
 ---
 
-## 💰 Payment Flow Summary
+##  Payment Flow Summary
 
 ```
 Guest → POST /bookings/online
@@ -248,7 +270,7 @@ Guest → POST /bookings/verify-payment (manual confirm)
 
 ---
 
-## 📊 Booking Status Flow
+##  Booking Status Flow
 
 ```
 pending → confirmed → checked_in → checked_out
@@ -264,7 +286,19 @@ unpaid → partial → paid
 
 ---
 
-## 🧪 Quick Test with curl
+##  Database Scripts
+
+| Command              | Description                              |
+|----------------------|------------------------------------------|
+| `npm run db:generate`| Generate Prisma client from schema       |
+| `npm run db:push`    | Push schema to Neon (create all tables)  |
+| `npm run db:migrate` | Create a tracked migration               |
+| `npm run db:seed`    | Seed admin, receptionist & sample rooms  |
+| `npm run db:studio`  | Open Prisma Studio GUI                   |
+
+---
+
+##  Quick Test with curl
 
 ```bash
 # Register a guest
